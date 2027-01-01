@@ -20,6 +20,24 @@ function loopdues_login_url($redirectTo = '')
     return add_query_arg(['loopdues_login' => '1', 'redirect_to' => rawurlencode($redirectTo)], home_url('/'));
 }
 
+/**
+ * Where to send the visitor after sign-in. wp_validate_redirect() returns an empty string unchanged
+ * (it counts as a valid relative URL), which would make the redirect go nowhere, so fall back to the home page.
+ */
+function loopdues_sso_redirect($location)
+{
+    return wp_validate_redirect((string) $location, home_url('/')) ?: home_url('/');
+}
+
+/** Sign-in responses set cookies and must never be stored by page caches (which strip their cookies). */
+function loopdues_sso_nocache()
+{
+    if (! defined('DONOTCACHEPAGE')) {
+        define('DONOTCACHEPAGE', true);
+    }
+    nocache_headers();
+}
+
 function loopdues_sso_fail($message)
 {
     wp_die(
@@ -43,8 +61,10 @@ function loopdues_set_cookie($name, $value, $expires)
 
 add_action('init', function () {
     if (isset($_GET['loopdues_login'])) {
+        loopdues_sso_nocache();
         loopdues_start_sso();
     } elseif (isset($_GET['loopdues_sso'])) {
+        loopdues_sso_nocache();
         loopdues_finish_sso();
     }
 }, 1);
@@ -56,7 +76,7 @@ function loopdues_start_sso()
         loopdues_sso_fail(__('Member sign-in is not set up on this site yet.', 'loopdues'));
     }
 
-    $redirect = wp_validate_redirect(isset($_GET['redirect_to']) ? wp_unslash($_GET['redirect_to']) : '', home_url('/'));
+    $redirect = loopdues_sso_redirect(isset($_GET['redirect_to']) ? wp_unslash($_GET['redirect_to']) : '');
     if (is_user_logged_in() && loopdues_is_linked_member()) {
         wp_safe_redirect($redirect);
         exit;
@@ -84,7 +104,7 @@ function loopdues_finish_sso()
     }
 
     [$state, $redirect] = array_pad(explode('|', (string) ($_COOKIE[LOOPDUES_STATE_COOKIE] ?? ''), 2), 2, '');
-    $redirect = wp_validate_redirect((string) base64_decode($redirect), home_url('/'));
+    $redirect = loopdues_sso_redirect(base64_decode($redirect));
     loopdues_set_cookie(LOOPDUES_STATE_COOKIE, '', time() - YEAR_IN_SECONDS);
 
     $token = isset($_GET['ld_token']) ? sanitize_text_field(wp_unslash($_GET['ld_token'])) : '';
@@ -154,7 +174,7 @@ function loopdues_user_for_member(array $member)
             return new WP_Error('loopdues_staff', __('This email address belongs to a staff account on this site. Please sign in with your WordPress username and password instead.', 'loopdues'));
         }
         if (in_array('subscriber', (array) $user->roles, true) || ! $user->roles) {
-            $user->set_role(LOOPDUES_ROLE);
+            $user->set_role(loopdues_member_role());
         }
 
         return $user;
@@ -171,7 +191,7 @@ function loopdues_user_for_member(array $member)
         'first_name' => sanitize_text_field($member['first_name'] ?? ''),
         'last_name' => sanitize_text_field($member['last_name'] ?? ''),
         'display_name' => trim(($member['first_name'] ?? '').' '.($member['last_name'] ?? '')) ?: $email,
-        'role' => LOOPDUES_ROLE,
+        'role' => loopdues_member_role(),
     ]);
 
     return is_wp_error($id) ? $id : get_userdata($id);

@@ -4,7 +4,7 @@ Tags: membership, members only, association, dues, login
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.0.3
+Stable tag: 1.1.0
 License: GPLv2 or later
 
 Join form, member login and members-only content for organizations that run their memberships on LoopDues.
@@ -19,8 +19,7 @@ Join form, member login and members-only content for organizations that run thei
 
 == Installation ==
 
-Download the latest version: https://github.com/tenutso/loopdues-wordpress/releases/latest/download/loopdues.zip
-All releases and developer documentation: https://github.com/tenutso/loopdues-wordpress
+Install the release zip (loopdues.zip). Developer documentation: README.md in the plugin folder.
 
 1. In WordPress, go to Plugins → Add New → Upload Plugin, choose loopdues.zip and activate it.
 2. In LoopDues, go to Admin → Website sign-in, add your site's address and copy the connection key.
@@ -28,6 +27,15 @@ All releases and developer documentation: https://github.com/tenutso/loopdues-wo
 4. For the join form, add your site's address to Allowed websites under Settings → Website signup widget in LoopDues.
 
 == Changelog ==
+
+= 1.1.0 =
+* New setting: Role for members (Settings → LoopDues). The default is the plugin's own "Member (LoopDues)" role (loopdues_member). Only roles without staff abilities can be chosen.
+* New loopdues_member_role filter and loopdues_member_role() function.
+* Upgrading: sites whose members already have the old oao_member role keep it; elsewhere the unused oao_member role is removed.
+
+= 1.0.4 =
+* Fix: signing in from a link without redirect_to (such as /?loopdues_login=1) left a blank page; it now goes to the home page.
+* Sign-in pages now tell page caches (Varnish, caching plugins) not to store them, so the sign-in cookies are not stripped.
 
 = 1.0.3 =
 * New loopdues_member_updated action for themes and other plugins: runs at every sign-in and membership update, with the record before and after.
@@ -39,7 +47,7 @@ All releases and developer documentation: https://github.com/tenutso/loopdues-wo
 * Sign-in and the connection check use the documented /connect/sso and /connect/ping addresses. The old /wp/ addresses still work.
 
 = 1.0.1 =
-* Now maintained in-house, since LoopDues no longer provides the plugin. Source: https://github.com/tenutso/loopdues-wordpress
+* Now maintained in-house, since LoopDues no longer provides the plugin.
 * Plugin header: new author and plugin URI, and "Update URI: false" so WordPress never replaces it with a same-named plugin from WordPress.org.
 
 = 1.0.0 =

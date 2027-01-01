@@ -4,6 +4,26 @@ All notable changes to the LoopDues WordPress plugin. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+### Added
+- **Role for members** setting in Settings → LoopDues: the role new members get at first sign-in. Defaults to the plugin's own `loopdues_member` ("Member (LoopDues)"); only existing roles without staff abilities are offered.
+- `loopdues_member_role` filter and `loopdues_member_role()` function.
+- `loopdues_version` option, used for one-time upgrades.
+
+### Changed (project)
+- Source moved off GitHub (the `tenutso/loopdues-wordpress` repository is archived). Plugin and author links now point to loopdues.com; release zips are built from the repository.
+
+### Changed
+- The member role is no longer hard-coded as `oao_member`. On upgrade, a site whose users already have `oao_member` keeps it as the setting; otherwise the unused `oao_member` role is removed.
+
+### Removed
+- The `LOOPDUES_ROLE` constant. Use `loopdues_member_role()`.
+
+## [1.0.4] - 2026-12-08
+### Fixed
+- Signing in from a link without `redirect_to` (such as `/?loopdues_login=1`) ended on a blank page: `wp_validate_redirect()` returns an empty string unchanged, so the redirect had no `Location`. It now falls back to the home page, both before going to LoopDues and on the way back.
+- Sign-in requests (`loopdues_login`, `loopdues_sso`) now send no-cache headers and define `DONOTCACHEPAGE`. A page cache that stored them stripped the state cookie and the login cookie, so sign-in failed with "This sign-in link has expired or was opened in another browser".
+
 ## [1.0.3] - 2026-10-19
 ### Added
 - `loopdues_member_updated` action, run whenever a linked member's record is stored (at sign-in and from webhooks), with the record before and after, the full member record from LoopDues, and where it came from. See "Reacting to changes" in the README.

@@ -9,7 +9,7 @@ defined('ABSPATH') || exit;
 /** Roles a sign-in may log into. Anything more (author, editor, admin…) keeps using its WordPress password. */
 function loopdues_linkable_roles()
 {
-    return apply_filters('loopdues_linkable_roles', ['subscriber', LOOPDUES_ROLE]);
+    return apply_filters('loopdues_linkable_roles', array_values(array_unique(['subscriber', loopdues_member_role()])));
 }
 
 function loopdues_user_is_linkable(WP_User $user)
@@ -103,7 +103,7 @@ function loopdues_unlink_user($userId)
         delete_user_meta($userId, $key);
     }
     $user = get_userdata($userId);
-    if ($user && in_array(LOOPDUES_ROLE, (array) $user->roles, true)) {
+    if ($user && in_array(loopdues_member_role(), (array) $user->roles, true) && loopdues_member_role() !== 'subscriber') {
         $user->set_role('subscriber');
     }
 }
@@ -139,7 +139,7 @@ function loopdues_member_only_user($user = null)
 {
     $user = $user ?: wp_get_current_user();
 
-    return $user && $user->exists() && (array) $user->roles === [LOOPDUES_ROLE];
+    return $user && $user->exists() && (array) $user->roles === [loopdues_member_role()];
 }
 
 add_filter('show_admin_bar', function ($show) {

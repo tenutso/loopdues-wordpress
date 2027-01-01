@@ -4,7 +4,7 @@ Join form, member login and members-only content for organizations that run thei
 
 Members sign in with their LoopDues account and come back to your site logged in. WordPress never stores their password. Access follows each membership: when a member renews, lapses or changes tier, LoopDues tells your site straight away.
 
-**[Download the latest version (loopdues.zip)](https://github.com/tenutso/loopdues-wordpress/releases/latest/download/loopdues.zip)** · [All releases](https://github.com/tenutso/loopdues-wordpress/releases) · [Changelog](CHANGELOG.md)
+[Changelog](CHANGELOG.md) · Release zips are built from this repository (see [Releasing a new version](#releasing-a-new-version)).
 
 > LoopDues no longer provides a WordPress plugin. This one is maintained independently and is built only on the public LoopDues integration ("Sign in with LoopDues", the connection check and webhooks).
 
@@ -38,18 +38,18 @@ Members sign in with their LoopDues account and come back to your site logged in
 
 ## Installation
 
-1. [Download `loopdues.zip`](https://github.com/tenutso/loopdues-wordpress/releases/latest/download/loopdues.zip).
+1. Get `loopdues.zip` for the latest release (built from this repository).
 2. In WordPress, go to **Plugins → Add New → Upload Plugin**, choose the zip and click **Activate**.
 3. In LoopDues, go to **Admin → Website sign-in**, enter your site's address under **Add your site** and copy the **connection key**.
 4. In WordPress, go to **Settings → LoopDues**, paste the key and save. You should see "Connected to" with your organization's name.
 5. For the join form, add your site's address to **Allowed websites** under **Settings → Website signup widget** in LoopDues. The form only loads on sites listed there.
 
-**Updating:** download the new zip and upload it the same way. WordPress offers to replace the installed version. The plugin sets `Update URI: false`, so WordPress never offers to "update" it with an unrelated plugin from WordPress.org.
+**Updating:** upload the new zip the same way. WordPress offers to replace the installed version. The plugin sets `Update URI: false`, so WordPress never offers to "update" it with an unrelated plugin from WordPress.org.
 
 **From git**, for development: clone into `wp-content/plugins/loopdues`, so the folder name matches the release zip.
 
 ```sh
-git clone https://github.com/tenutso/loopdues-wordpress.git wp-content/plugins/loopdues
+git clone <this repository> wp-content/plugins/loopdues
 ```
 
 ## Using it on your site
@@ -99,6 +99,7 @@ The **LoopDues member login** block, or `[loopdues_login]` (optional `label="…
 | Join page on this site | Members-only messages link to it with a **Join** button. |
 | Login button | Wording of the login button. |
 | Members-only message | What visitors see in place of members-only content. |
+| Role for members | The WordPress role new members get at first sign-in. Default: the plugin's own **Member (LoopDues)** (`loopdues_member`). Only roles without staff abilities are offered. Since 1.1.0. |
 | Members and the dashboard | Hide the admin bar and wp-admin from members (on by default). |
 
 ## Using member data in themes and other plugins
@@ -134,6 +135,7 @@ A **current member** is a linked user whose LoopDues status is `active` or `grac
 | `loopdues_is_current_member( $user_id = null, array $tier_ids = [] )` | `true` if the user (default: current user) is a current member, optionally only in one of the given tiers. Passes through the `loopdues_is_current_member` filter. |
 | `loopdues_is_linked_member( $user_id = null )` | Truthy if the user is linked to a LoopDues member, whatever their status. Use it to tell lapsed members from visitors. |
 | `loopdues_member_record( $user_id = null )` | The stored record as an array, or `null` if the user isn't linked: `member_id`, `status`, `current` (bool), `tier_id`, `tier_name`, `paid_through`, `synced_at`. Since 1.0.3. |
+| `loopdues_member_role()` | The role slug given to new members (the setting, through the `loopdues_member_role` filter). Since 1.1.0. |
 | `loopdues_user_by_member_id( $member_id )` | The `WP_User` linked to a LoopDues member id, or `null`. |
 | `loopdues_login_url( $redirect_to = '' )` | URL that signs a member in and brings them back to `$redirect_to` (default: the current page). |
 | `loopdues_login_html( [ 'label' => '' ] )` | The login button, or **My account** / **Log out** for signed-in members. Same output as `[loopdues_login]`. |
@@ -158,7 +160,7 @@ Written at every sign-in and whenever LoopDues sends an update. Read it with `ge
 | `loopdues_paid_through` | `2027-12-31` | Last day the membership covers (organization's time zone). Empty for lifetime memberships. |
 | `loopdues_synced_at` | `1792332202` | Unix time of the record LoopDues sent. Older updates arriving late are ignored. |
 
-The member's first and last name are copied into the WordPress user's own `first_name`, `last_name` and `display_name`. When a member is erased or merged in LoopDues, all `loopdues_*` meta is removed. If the user's role was `Member (LoopDues)`, it's changed back to Subscriber. The user account itself is kept.
+The member's first and last name are copied into the WordPress user's own `first_name`, `last_name` and `display_name`. When a member is erased or merged in LoopDues, all `loopdues_*` meta is removed. If the user had the member role (see `loopdues_member_role()`), it's changed back to Subscriber. The user account itself is kept.
 
 ### Post meta
 
@@ -175,6 +177,7 @@ Prefer `loopdues_post_rule()` and `loopdues_post_hidden()` over reading these di
 |---|---|
 | `loopdues_is_current_member` `( bool $current, int $user_id, array $tier_ids )` | Change who counts as current, e.g. grant access to honorary members. |
 | `loopdues_linkable_roles` `( array $roles )` | Roles a member sign-in may log into. Default: `subscriber` and the plugin's member role. Add a role from another plugin if your existing member accounts use it. Never add staff roles. |
+| `loopdues_member_role` `( string $role )` | The role given to new members, overriding the setting. Since 1.1.0. Return a role without staff abilities. |
 | `loopdues_domain` `( string $domain )` | The LoopDues domain (default `loopdues.com`), for testing against a staging server. |
 
 ### Reacting to changes
@@ -284,15 +287,14 @@ Need more than the fields above, such as addresses or custom fields? Use the Loo
 
 1. Bump the version in `loopdues.php` (the `Version:` header and `LOOPDUES_VERSION`) and `Stable tag` in `readme.txt`.
 2. Add the changes to `CHANGELOG.md` and to the changelog in `readme.txt`.
-3. Commit, tag `vX.Y.Z` and push with tags.
-4. Build the zip and publish the release:
+3. Commit and tag `vX.Y.Z`.
+4. Build the zip:
 
 ```sh
-git archive --format=zip --prefix=loopdues/ -o loopdues.zip vX.Y.Z && zip -qd loopdues.zip loopdues/.gitignore
-gh release create vX.Y.Z loopdues.zip -t "LoopDues X.Y.Z" --notes-file notes.md
+mkdir -p ../releases && git archive --format=zip --prefix=loopdues/ -o ../releases/loopdues-X.Y.Z.zip vX.Y.Z && zip -qd ../releases/loopdues-X.Y.Z.zip loopdues/.gitignore
 ```
 
-Always name the asset `loopdues.zip`, so the "latest" download link keeps working.
+Install it on a site with **Plugins → Add New → Upload Plugin** (rename to `loopdues.zip` if you like), or deploy from the repository with a script that copies only committed files.
 
 ## License
 
