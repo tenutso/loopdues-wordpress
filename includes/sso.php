@@ -51,13 +51,15 @@ add_action('init', function () {
 
 function loopdues_start_sso()
 {
+    nocache_headers(); // the redirect is for this visitor only: no page cache may keep it
     $c = loopdues_connection();
     if (! $c) {
         loopdues_sso_fail(__('Member sign-in is not set up on this site yet.', 'loopdues'));
     }
 
     $redirect = wp_validate_redirect(isset($_GET['redirect_to']) ? wp_unslash($_GET['redirect_to']) : '', home_url('/'));
-    if (is_user_logged_in() && loopdues_is_linked_member()) {
+    // Members whose record isn't current go to LoopDues again, in case they have renewed since.
+    if (is_user_logged_in() && loopdues_is_current_member()) {
         wp_safe_redirect($redirect);
         exit;
     }
@@ -78,6 +80,7 @@ function loopdues_start_sso()
 
 function loopdues_finish_sso()
 {
+    nocache_headers();
     $c = loopdues_connection();
     if (! $c) {
         loopdues_sso_fail(__('Member sign-in is not set up on this site yet.', 'loopdues'));

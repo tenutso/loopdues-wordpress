@@ -16,6 +16,7 @@ Members sign in with their LoopDues account and come back to your site logged in
 - [Using it on your site](#using-it-on-your-site)
 - [Using member data in themes and other plugins](#using-member-data-in-themes-and-other-plugins)
 - [How it works](#how-it-works)
+- [Developing](#developing)
 - [Releasing a new version](#releasing-a-new-version)
 
 ## Features
@@ -44,7 +45,7 @@ Members sign in with their LoopDues account and come back to your site logged in
 4. In WordPress, go to **Settings → LoopDues**, paste the key and save. You should see "Connected to" with your organization's name.
 5. For the join form, add your site's address to **Allowed websites** under **Settings → Website signup widget** in LoopDues. The form only loads on sites listed there.
 
-**Updating:** download the new zip and upload it the same way. WordPress offers to replace the installed version. The plugin sets `Update URI: false`, so WordPress never offers to "update" it with an unrelated plugin from WordPress.org.
+**Updating:** from 1.0.4 on, new versions appear on the **Plugins** page and install with **Update now**, like any other plugin. WordPress checks this repository's latest release about twice a day. To go from an older version to 1.0.4, download the zip and upload it the same way as a new plugin; WordPress offers to replace the installed version.
 
 **From git**, for development: clone into `wp-content/plugins/loopdues`, so the folder name matches the release zip.
 
@@ -139,6 +140,7 @@ A **current member** is a linked user whose LoopDues status is `active` or `grac
 | `loopdues_login_html( [ 'label' => '' ] )` | The login button, or **My account** / **Log out** for signed-in members. Same output as `[loopdues_login]`. |
 | `loopdues_teaser_html( array $tier_ids = [] )` | The members-only message with the right buttons for the visitor (login and join, or renew). |
 | `loopdues_can_see( array $tier_ids = [], $post_id = null )` | Whether the current user may see members-only content: editors of the post, or current members (in those tiers). |
+| `loopdues_record_is_stale( $user_id = null )` | Whether a current member's record is more than a week past its own dates with no update from LoopDues. Such members are asked to sign in again. Since 1.0.4. |
 | `loopdues_post_rule( $post_id )` | A post's access rule: `null` (everyone), `[]` (any current member) or an array of tier ids. |
 | `loopdues_post_hidden( $post_id )` | `true` if the current user can't see that post. |
 | `loopdues_org()` | The connected organization: `[ 'name', 'portal_url', 'tiers' => [ [ 'id', 'name' ], … ], 'checked_at' ]`. Refreshed daily. |
@@ -156,6 +158,7 @@ Written at every sign-in and whenever LoopDues sends an update. Read it with `ge
 | `loopdues_tier_id` | `3` | |
 | `loopdues_tier_name` | `Active Member` | |
 | `loopdues_paid_through` | `2027-12-31` | Last day the membership covers (organization's time zone). Empty for lifetime memberships. |
+| `loopdues_grace_ends_at` | `1792332202` | Unix time the grace period ends, or 0. Since 1.0.4. |
 | `loopdues_synced_at` | `1792332202` | Unix time of the record LoopDues sent. Older updates arriving late are ignored. |
 
 The member's first and last name are copied into the WordPress user's own `first_name`, `last_name` and `display_name`. When a member is erased or merged in LoopDues, all `loopdues_*` meta is removed. If the user's role was `Member (LoopDues)`, it's changed back to Subscriber. The user account itself is kept.
@@ -278,21 +281,29 @@ Need more than the fields above, such as addresses or custom fields? Use the Loo
 | `includes/members.php` | Linking users, stored member record, access checks, Users column |
 | `includes/content.php` | Join form, login button, members-only content, blocks |
 | `includes/settings.php` | Settings → LoopDues |
+| `includes/updates.php` | New versions from GitHub releases |
 | `assets/blocks.js` | Block editor UI (no build step) |
+
+## Developing
+
+Changes are made on a branch, tested, and merged into `main` by the repository owner.
+
+```sh
+tests/run.sh                                    # needs PHP with SQLite, curl, unzip and git
+EXTRA_PLUGINS="/path/to/site-plugin" tests/run.sh   # also with a site's own plugins active
+```
+
+The tests set up a throwaway WordPress with Elementor and Beaver Builder in a temporary folder, and delete it afterwards. GitHub runs them for every push.
+
+**Compatibility promise.** Sites have their own code built on the functions, filters, actions, user meta and post meta listed under [Using member data in themes and other plugins](#using-member-data-in-themes-and-other-plugins), and on the `oao_member` role. They keep their names, arguments and meaning. If one has to change, add a new one, keep the old one working and say so in the changelog. `tests/integration.php` checks them.
 
 ## Releasing a new version
 
-1. Bump the version in `loopdues.php` (the `Version:` header and `LOOPDUES_VERSION`) and `Stable tag` in `readme.txt`.
-2. Add the changes to `CHANGELOG.md` and to the changelog in `readme.txt`.
-3. Commit, tag `vX.Y.Z` and push with tags.
-4. Build the zip and publish the release:
+1. On the branch, bump the version in `loopdues.php` (the `Version:` header and `LOOPDUES_VERSION`) and `Stable tag` in `readme.txt`, and add the changes to `CHANGELOG.md` and the changelog in `readme.txt`.
+2. Merge the branch into `main`.
+3. Tag that commit `vX.Y.Z` and push the tag. GitHub runs the tests, builds `loopdues.zip` and `update.json`, and publishes the release. Sites see the new version within about 12 hours.
 
-```sh
-git archive --format=zip --prefix=loopdues/ -o loopdues.zip vX.Y.Z && zip -qd loopdues.zip loopdues/.gitignore
-gh release create vX.Y.Z loopdues.zip -t "LoopDues X.Y.Z" --notes-file notes.md
-```
-
-Always name the asset `loopdues.zip`, so the "latest" download link keeps working.
+`bin/build.sh` builds the same files locally, in `dist/`.
 
 ## License
 

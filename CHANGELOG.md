@@ -4,6 +4,17 @@ All notable changes to the LoopDues WordPress plugin. Versions follow [Semantic 
 
 ## [Unreleased]
 
+## [1.0.4] - 2027-01-01
+### Security
+- Pages set to members-only with "Who can see this" are now hidden when they're built with Elementor or Beaver Builder. Before, those builders put the page back, and anyone could read it. Update straight away if you use the box on such pages.
+### Changed
+- If LoopDues's updates stop reaching the site, access no longer lasts forever: a week after the last known paid day (or the end of the grace period), the member is asked to sign in again, which fetches their latest record. `current` in `loopdues_member_record()` and `loopdues_is_current_member()` follow the same rule.
+- Members whose membership isn't current can use Member login again to refresh their record after renewing.
+- Sign-in redirects tell page caches not to keep them.
+### Added
+- New versions appear on the site's Plugins page and can be installed from there. They come from this repository's GitHub releases.
+- `loopdues_record_is_stale()`, and the `loopdues_grace_ends_at` user meta.
+
 ## [1.0.3] - 2026-10-19
 ### Added
 - `loopdues_member_updated` action, run whenever a linked member's record is stored (at sign-in and from webhooks), with the record before and after, the full member record from LoopDues, and where it came from. See "Reacting to changes" in the README.

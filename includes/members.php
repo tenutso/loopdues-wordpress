@@ -39,12 +39,18 @@ function loopdues_store_member($userId, array $member, $at, array $context = [])
     }
 
     $previous = loopdues_member_record($userId);
+    if ($previous) {
+        // As last reported by LoopDues, even if it has since gone stale: listeners were never told about that, so an
+        // update that finally says "expired" must still look like a change from current to lapsed.
+        $previous['current'] = in_array($previous['status'], LOOPDUES_CURRENT_STATUSES, true);
+    }
 
     update_user_meta($userId, 'loopdues_member_id', (int) $member['id']);
     update_user_meta($userId, 'loopdues_status', sanitize_key($member['status'] ?? ''));
     update_user_meta($userId, 'loopdues_tier_id', (int) ($member['tier']['id'] ?? 0));
     update_user_meta($userId, 'loopdues_tier_name', sanitize_text_field($member['tier']['name'] ?? ''));
     update_user_meta($userId, 'loopdues_paid_through', sanitize_text_field($member['paid_through'] ?? ''));
+    update_user_meta($userId, 'loopdues_grace_ends_at', strtotime((string) ($member['grace_ends_at'] ?? '')) ?: 0);
     update_user_meta($userId, 'loopdues_synced_at', (int) $at);
 
     $names = array_filter([
@@ -88,7 +94,7 @@ function loopdues_member_record($userId = null)
     return [
         'member_id' => $memberId,
         'status' => $status,
-        'current' => in_array($status, LOOPDUES_CURRENT_STATUSES, true),
+        'current' => in_array($status, LOOPDUES_CURRENT_STATUSES, true) && ! loopdues_record_is_stale($userId),
         'tier_id' => (int) get_user_meta($userId, 'loopdues_tier_id', true),
         'tier_name' => (string) get_user_meta($userId, 'loopdues_tier_name', true),
         'paid_through' => (string) get_user_meta($userId, 'loopdues_paid_through', true),
@@ -96,10 +102,33 @@ function loopdues_member_record($userId = null)
     ];
 }
 
+/**
+ * Whether a "current" record has outlived its own dates: LoopDues always says when a membership is renewed or lapses, so
+ * if the last paid day (or the end of the grace period) is a week past and nothing came, updates aren't arriving. The
+ * member signs in again to go on; that fetches the latest record. Lifetime memberships have no date and never go stale.
+ */
+function loopdues_record_is_stale($userId = null)
+{
+    $userId = $userId ?? get_current_user_id();
+    $status = (string) get_user_meta($userId, 'loopdues_status', true);
+    $paidThrough = (string) get_user_meta($userId, 'loopdues_paid_through', true);
+    if (! in_array($status, LOOPDUES_CURRENT_STATUSES, true) || ! ($end = strtotime($paidThrough))) {
+        return false;
+    }
+    if ($status === 'grace_period') {
+        // Records stored before 1.0.4 don't have the end of the grace period: allow the longest one (90 days).
+        $end = (int) get_user_meta($userId, 'loopdues_grace_ends_at', true) ?: $end + 90 * DAY_IN_SECONDS;
+    }
+    $checked = (int) get_user_meta($userId, 'loopdues_synced_at', true);
+
+    // A record LoopDues sent after that date is right whatever the date says; it counts for another week.
+    return time() > max($end, $checked) + WEEK_IN_SECONDS;
+}
+
 /** The member was erased or merged in LoopDues: the WordPress user stays (with their comments etc.), unlinked. */
 function loopdues_unlink_user($userId)
 {
-    foreach (['loopdues_member_id', 'loopdues_status', 'loopdues_tier_id', 'loopdues_tier_name', 'loopdues_paid_through', 'loopdues_synced_at'] as $key) {
+    foreach (['loopdues_member_id', 'loopdues_status', 'loopdues_tier_id', 'loopdues_tier_name', 'loopdues_paid_through', 'loopdues_grace_ends_at', 'loopdues_synced_at'] as $key) {
         delete_user_meta($userId, $key);
     }
     $user = get_userdata($userId);
@@ -119,7 +148,7 @@ function loopdues_is_current_member($userId = null, array $tiers = [])
         return false;
     }
 
-    $current = in_array(get_user_meta($userId, 'loopdues_status', true), LOOPDUES_CURRENT_STATUSES, true);
+    $current = in_array(get_user_meta($userId, 'loopdues_status', true), LOOPDUES_CURRENT_STATUSES, true) && ! loopdues_record_is_stale($userId);
     if ($current && $tiers) {
         $current = in_array((int) get_user_meta($userId, 'loopdues_tier_id', true), array_map('intval', $tiers), true);
     }

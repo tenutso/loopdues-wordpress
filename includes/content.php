@@ -90,6 +90,11 @@ function loopdues_parse_tiers($value)
 function loopdues_teaser_html(array $tiers = [])
 {
     $loggedInNotCurrent = is_user_logged_in() && loopdues_is_linked_member();
+    if ($loggedInNotCurrent && loopdues_record_is_stale()) {
+        // LoopDues hasn't confirmed this membership lately: signing in again fetches the latest record.
+        return '<div class="loopdues-members-only"><p>'.esc_html__('Please sign in again to confirm your membership.', 'loopdues').'</p><p>'
+            .sprintf('<a class="loopdues-button wp-element-button" href="%s">%s</a>', esc_url(loopdues_login_url()), esc_html(get_option('loopdues_login_label') ?: __('Member login', 'loopdues'))).'</p></div>';
+    }
     if ($loggedInNotCurrent && $tiers && loopdues_is_current_member(null, [])) {
         $message = __('This content is for members in a different membership tier.', 'loopdues');
     } elseif ($loggedInNotCurrent) {
@@ -158,6 +163,19 @@ add_filter('the_content', function ($content) {
 
     return loopdues_teaser_html((array) loopdues_post_rule($post->ID));
 }, 1);
+
+// Page builders replace the content later on (Elementor at priority 9, Beaver Builder at 10), which would put the page
+// back. Tell them not to build it…
+add_filter('fl_builder_do_render_content', fn ($render, $postId = 0) => $render && ! ($postId && loopdues_post_hidden($postId)), 10, 2);
+add_filter('fl_render_content_by_id_can_view', fn ($view, $postId = 0) => $view && ! ($postId && loopdues_post_hidden($postId)), 10, 2);
+add_filter('elementor/frontend/builder_content_data', fn ($data, $postId = 0) => $postId && loopdues_post_hidden($postId) ? [] : $data, 10, 2);
+
+// …and have the last word, whatever else has changed the content (other builders included).
+add_filter('the_content', function ($content) {
+    $post = get_post();
+
+    return $post && loopdues_post_hidden($post->ID) ? loopdues_teaser_html((array) loopdues_post_rule($post->ID)) : $content;
+}, PHP_INT_MAX);
 
 add_filter('get_the_excerpt', function ($excerpt, $post = null) {
     $post = get_post($post);
