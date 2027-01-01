@@ -1,4 +1,5 @@
 <?php
+require_once ABSPATH.'wp-admin/includes/user.php';
 // What sites' own code relies on (see "Compatibility promise" in the README), and who counts as a current member.
 function check($what, $ok)
 {
@@ -10,14 +11,32 @@ function check($what, $ok)
 
 $api = ['loopdues_is_current_member' => 2, 'loopdues_is_linked_member' => 1, 'loopdues_member_record' => 1, 'loopdues_user_by_member_id' => 1, 'loopdues_login_url' => 1,
     'loopdues_login_html' => 1, 'loopdues_teaser_html' => 1, 'loopdues_can_see' => 2, 'loopdues_record_is_stale' => 1, 'loopdues_post_rule' => 1, 'loopdues_post_hidden' => 1,
-    'loopdues_org' => 0, 'loopdues_url' => 1, 'loopdues_connection' => 0];
+    'loopdues_member_role' => 0, 'loopdues_org' => 0, 'loopdues_url' => 1, 'loopdues_connection' => 0];
 $missing = array_filter(array_keys($api), fn ($f) => ! function_exists($f) || (new ReflectionFunction($f))->getNumberOfParameters() < $api[$f]);
 check('documented functions: '.(implode(', ', $missing) ?: 'all there'), ! $missing);
-check('member role and statuses', LOOPDUES_ROLE === 'oao_member' && get_role('oao_member') && LOOPDUES_CURRENT_STATUSES === ['active', 'grace_period']);
+check('member role and statuses', loopdues_member_role() === 'loopdues_member' && LOOPDUES_ROLE === 'loopdues_member' && get_role('loopdues_member') && LOOPDUES_CURRENT_STATUSES === ['active', 'grace_period']);
+
+// Coming from 1.0.x, where the role was always oao_member.
+$upgrade = function () {
+    delete_option('loopdues_version');
+    delete_option('loopdues_member_role');
+    loopdues_ensure_role();
+
+    return [loopdues_member_role(), (bool) get_role('oao_member')];
+};
+add_role('oao_member', 'Member (LoopDues)', ['read' => true]);
+check('upgrade removes an unused oao_member role', $upgrade() === ['loopdues_member', false]);
+add_role('oao_member', 'Member (LoopDues)', ['read' => true]);
+$old = wp_insert_user(['user_login' => 'old', 'user_pass' => 'test-only', 'user_email' => 'old@example.test', 'role' => 'oao_member']);
+check('upgrade keeps oao_member where members have it', $upgrade() === ['oao_member', true] && loopdues_user_is_linkable(get_userdata($old)));
+check('upgrade runs before sign-in requests', has_action('init', 'loopdues_ensure_role') === 0);
+wp_delete_user($old);
+check('no staff role can be chosen for members', ! array_intersect(['administrator', 'editor', 'author', 'contributor'], array_keys(loopdues_member_role_choices())) && loopdues_sanitize_member_role('editor') === 'loopdues_member');
+update_option('loopdues_member_role', 'loopdues_member');
 check('join and login shortcodes', shortcode_exists('loopdues_join') && shortcode_exists('loopdues_login') && shortcode_exists('loopdues_members_only'));
 check('loopdues_url', loopdues_url('portal') === 'https://test.loopdues.com/portal');
 
-$user = wp_insert_user(['user_login' => 'ann', 'user_pass' => 'test-only', 'user_email' => 'ann@example.test', 'role' => LOOPDUES_ROLE]);
+$user = wp_insert_user(['user_login' => 'ann', 'user_pass' => 'test-only', 'user_email' => 'ann@example.test', 'role' => loopdues_member_role()]);
 $calls = [];
 add_action('loopdues_member_updated', function (...$args) use (&$calls) { $calls[] = $args; }, 10, 5);
 $now = time();

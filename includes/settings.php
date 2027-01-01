@@ -19,8 +19,34 @@ add_action('admin_init', function () {
     register_setting($group, 'loopdues_login_label', ['sanitize_callback' => 'sanitize_text_field']);
     register_setting($group, 'loopdues_teaser', ['sanitize_callback' => 'sanitize_textarea_field']);
     register_setting($group, 'loopdues_join_url', ['sanitize_callback' => 'esc_url_raw']);
+    register_setting($group, 'loopdues_member_role', ['sanitize_callback' => 'loopdues_sanitize_member_role']);
     register_setting($group, 'loopdues_hide_admin_bar', ['sanitize_callback' => fn ($v) => $v ? '1' : '0', 'default' => '1']);
 });
+
+/**
+ * Roles a site may give members: the plugin's own, or an existing role without staff abilities (no editing,
+ * no settings), so a member sign-in can never hand out staff access.
+ */
+function loopdues_member_role_choices()
+{
+    $choices = [LOOPDUES_DEFAULT_ROLE => __('Member (LoopDues)', 'loopdues')];
+    foreach (wp_roles()->roles as $slug => $role) {
+        $caps = array_keys(array_filter((array) ($role['capabilities'] ?? [])));
+        if (preg_grep('/^(edit|delete|publish|manage|moderate|upload|install|activate|update|create|promote|remove|list|export|import|unfiltered|switch|customize)_|^(export|import|level_([1-9]|10))$/', $caps)) {
+            continue;
+        }
+        $choices[$slug] = translate_user_role($role['name']);
+    }
+
+    return $choices;
+}
+
+function loopdues_sanitize_member_role($value)
+{
+    $value = sanitize_key((string) $value);
+
+    return isset(loopdues_member_role_choices()[$value]) ? $value : LOOPDUES_DEFAULT_ROLE;
+}
 
 // A new key: check it straight away and fetch the organization's tiers.
 add_action('update_option_loopdues_key', function () {
@@ -93,6 +119,17 @@ function loopdues_settings_page()
                     <td><textarea id="loopdues_teaser" name="loopdues_teaser" rows="3" class="large-text" placeholder="<?php esc_attr_e('This content is for members. Please log in, or join to get access.', 'loopdues'); ?>"><?php echo esc_textarea(get_option('loopdues_teaser')); ?></textarea></td>
                 </tr>
                 <tr>
+                    <th scope="row"><label for="loopdues_member_role"><?php esc_html_e('Role for members', 'loopdues'); ?></label></th>
+                    <td>
+                        <select id="loopdues_member_role" name="loopdues_member_role">
+                            <?php foreach (loopdues_member_role_choices() as $slug => $label) { ?>
+                                <option value="<?php echo esc_attr($slug); ?>" <?php selected(loopdues_member_role(), $slug); ?>><?php echo esc_html($label); ?></option>
+                            <?php } ?>
+                        </select>
+                        <p class="description"><?php esc_html_e('The WordPress role new members get when they first sign in. Existing users keep their role. Only roles without staff abilities are listed.', 'loopdues'); ?></p>
+                    </td>
+                </tr>
+                <tr>
                     <th scope="row"><?php esc_html_e('Members and the dashboard', 'loopdues'); ?></th>
                     <td><label><input type="checkbox" name="loopdues_hide_admin_bar" value="1" <?php checked(get_option('loopdues_hide_admin_bar', '1'), '1'); ?>> <?php esc_html_e('Hide the admin bar and the WordPress dashboard from members', 'loopdues'); ?></label></td>
                 </tr>
@@ -115,7 +152,7 @@ function loopdues_settings_page()
             <li><?php esc_html_e('Members-only pages: use the "Who can see this" box when editing a page or post.', 'loopdues'); ?></li>
             <li><?php esc_html_e('Members-only parts of a page: the "LoopDues members only" block, or', 'loopdues'); ?> <code>[loopdues_members_only]…[/loopdues_members_only]</code>.</li>
         </ul>
-        <p><?php esc_html_e('Members sign in with their LoopDues account. The first time, a WordPress user is created for them with the "Member (LoopDues)" role. Renewals and lapses update their access automatically.', 'loopdues'); ?></p>
+        <p><?php esc_html_e('Members sign in with their LoopDues account. The first time, a WordPress user is created for them with the role chosen above. Renewals and lapses update their access automatically.', 'loopdues'); ?></p>
     </div>
     <?php
 }

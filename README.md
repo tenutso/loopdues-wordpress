@@ -45,7 +45,7 @@ Members sign in with their LoopDues account and come back to your site logged in
 4. In WordPress, go to **Settings → LoopDues**, paste the key and save. You should see "Connected to" with your organization's name.
 5. For the join form, add your site's address to **Allowed websites** under **Settings → Website signup widget** in LoopDues. The form only loads on sites listed there.
 
-**Updating:** from 1.0.4 on, new versions appear on the **Plugins** page and install with **Update now**, like any other plugin. WordPress checks this repository's latest release about twice a day. To go from an older version to 1.0.4, download the zip and upload it the same way as a new plugin; WordPress offers to replace the installed version.
+**Updating:** from 1.2.0 on, new versions appear on the **Plugins** page and install with **Update now**, like any other plugin. WordPress checks this repository's latest release about twice a day. To go from an older version to 1.2.0, download the zip and upload it the same way as a new plugin; WordPress offers to replace the installed version.
 
 **From git**, for development: clone into `wp-content/plugins/loopdues`, so the folder name matches the release zip.
 
@@ -100,6 +100,7 @@ The **LoopDues member login** block, or `[loopdues_login]` (optional `label="…
 | Join page on this site | Members-only messages link to it with a **Join** button. |
 | Login button | Wording of the login button. |
 | Members-only message | What visitors see in place of members-only content. |
+| Role for members | The WordPress role new members get at first sign-in. Default: the plugin's own **Member (LoopDues)** (`loopdues_member`). Only roles without staff abilities are offered. Since 1.1.0. |
 | Members and the dashboard | Hide the admin bar and wp-admin from members (on by default). |
 
 ## Using member data in themes and other plugins
@@ -135,12 +136,13 @@ A **current member** is a linked user whose LoopDues status is `active` or `grac
 | `loopdues_is_current_member( $user_id = null, array $tier_ids = [] )` | `true` if the user (default: current user) is a current member, optionally only in one of the given tiers. Passes through the `loopdues_is_current_member` filter. |
 | `loopdues_is_linked_member( $user_id = null )` | Truthy if the user is linked to a LoopDues member, whatever their status. Use it to tell lapsed members from visitors. |
 | `loopdues_member_record( $user_id = null )` | The stored record as an array, or `null` if the user isn't linked: `member_id`, `status`, `current` (bool), `tier_id`, `tier_name`, `paid_through`, `synced_at`. Since 1.0.3. |
+| `loopdues_member_role()` | The role slug given to new members (the setting, through the `loopdues_member_role` filter). Since 1.1.0. |
 | `loopdues_user_by_member_id( $member_id )` | The `WP_User` linked to a LoopDues member id, or `null`. |
 | `loopdues_login_url( $redirect_to = '' )` | URL that signs a member in and brings them back to `$redirect_to` (default: the current page). |
 | `loopdues_login_html( [ 'label' => '' ] )` | The login button, or **My account** / **Log out** for signed-in members. Same output as `[loopdues_login]`. |
 | `loopdues_teaser_html( array $tier_ids = [] )` | The members-only message with the right buttons for the visitor (login and join, or renew). |
 | `loopdues_can_see( array $tier_ids = [], $post_id = null )` | Whether the current user may see members-only content: editors of the post, or current members (in those tiers). |
-| `loopdues_record_is_stale( $user_id = null )` | Whether a current member's record is more than a week past its own dates with no update from LoopDues. Such members are asked to sign in again. Since 1.0.4. |
+| `loopdues_record_is_stale( $user_id = null )` | Whether a current member's record is more than a week past its own dates with no update from LoopDues. Such members are asked to sign in again. Since 1.2.0. |
 | `loopdues_post_rule( $post_id )` | A post's access rule: `null` (everyone), `[]` (any current member) or an array of tier ids. |
 | `loopdues_post_hidden( $post_id )` | `true` if the current user can't see that post. |
 | `loopdues_org()` | The connected organization: `[ 'name', 'portal_url', 'tiers' => [ [ 'id', 'name' ], … ], 'checked_at' ]`. Refreshed daily. |
@@ -158,10 +160,10 @@ Written at every sign-in and whenever LoopDues sends an update. Read it with `ge
 | `loopdues_tier_id` | `3` | |
 | `loopdues_tier_name` | `Active Member` | |
 | `loopdues_paid_through` | `2027-12-31` | Last day the membership covers (organization's time zone). Empty for lifetime memberships. |
-| `loopdues_grace_ends_at` | `1792332202` | Unix time the grace period ends, or 0. Since 1.0.4. |
+| `loopdues_grace_ends_at` | `1792332202` | Unix time the grace period ends, or 0. Since 1.2.0. |
 | `loopdues_synced_at` | `1792332202` | Unix time of the record LoopDues sent. Older updates arriving late are ignored. |
 
-The member's first and last name are copied into the WordPress user's own `first_name`, `last_name` and `display_name`. When a member is erased or merged in LoopDues, all `loopdues_*` meta is removed. If the user's role was `Member (LoopDues)`, it's changed back to Subscriber. The user account itself is kept.
+The member's first and last name are copied into the WordPress user's own `first_name`, `last_name` and `display_name`. When a member is erased or merged in LoopDues, all `loopdues_*` meta is removed. If the user had the member role (see `loopdues_member_role()`), it's changed back to Subscriber. The user account itself is kept.
 
 ### Post meta
 
@@ -178,6 +180,7 @@ Prefer `loopdues_post_rule()` and `loopdues_post_hidden()` over reading these di
 |---|---|
 | `loopdues_is_current_member` `( bool $current, int $user_id, array $tier_ids )` | Change who counts as current, e.g. grant access to honorary members. |
 | `loopdues_linkable_roles` `( array $roles )` | Roles a member sign-in may log into. Default: `subscriber` and the plugin's member role. Add a role from another plugin if your existing member accounts use it. Never add staff roles. |
+| `loopdues_member_role` `( string $role )` | The role given to new members, overriding the setting. Since 1.1.0. Return a role without staff abilities. |
 | `loopdues_domain` `( string $domain )` | The LoopDues domain (default `loopdues.com`), for testing against a staging server. |
 
 ### Reacting to changes
@@ -295,7 +298,7 @@ EXTRA_PLUGINS="/path/to/site-plugin" tests/run.sh   # also with a site's own plu
 
 The tests set up a throwaway WordPress with Elementor and Beaver Builder in a temporary folder, and delete it afterwards. GitHub runs them for every push.
 
-**Compatibility promise.** Sites have their own code built on the functions, filters, actions, user meta and post meta listed under [Using member data in themes and other plugins](#using-member-data-in-themes-and-other-plugins), and on the `oao_member` role. They keep their names, arguments and meaning. If one has to change, add a new one, keep the old one working and say so in the changelog. `tests/integration.php` checks them.
+**Compatibility promise.** Sites have their own code built on the functions, filters, actions, user meta and post meta listed under [Using member data in themes and other plugins](#using-member-data-in-themes-and-other-plugins). They keep their names, arguments and meaning. If one has to change, add a new one, keep the old one working and say so in the changelog. `tests/integration.php` checks them.
 
 ## Releasing a new version
 

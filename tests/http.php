@@ -68,8 +68,8 @@ preg_match_all('#<item>.*?</item>#s', $feed, $items);
 check('feed hides members-only pages', ! array_filter($items[0], fn ($i) => preg_match('#<title>\w+-(members|tier)</title>#', $i) && preg_match('/<!\[CDATA\[(?:(?!\]\]>).)*(PLAINTEXT|BUILDERTEXT)/s', $i)));
 
 $member = ['id' => 41, 'email' => 'bob@example.test', 'first_name' => 'Bob', 'last_name' => 'Roy', 'status' => 'active', 'tier' => ['id' => 3, 'name' => 'Active Member'], 'paid_through' => gmdate('Y-m-d', time() + 9e6)];
-$signIn = function ($member, $key) use ($base) {
-    $start = request("$base/?loopdues_login=1&redirect_to=".rawurlencode("$base/?pagename=plain-members"));
+$signIn = function ($member, $key, $redirect = '&redirect_to=plain-members') use ($base) {
+    $start = request("$base/?loopdues_login=1".str_replace('plain-members', rawurlencode("$base/?pagename=plain-members"), $redirect));
     parse_str(parse_url($start['location'], PHP_URL_QUERY), $query);
     $payload = rtrim(strtr(base64_encode(json_encode(['site' => 9, 'state' => $query['state'], 'iat' => time(), 'exp' => time() + 120, 'member' => $member])), '+/', '-_'), '=');
 
@@ -78,6 +78,7 @@ $signIn = function ($member, $key) use ($base) {
 [$start, $finish] = $signIn($member, $secret);
 check('sign-in goes to LoopDues and is not cached', strpos($start['location'], 'https://test.loopdues.com/connect/sso?site=9&') === 0 && stripos($start['head'], 'no-store') !== false);
 check('sign-in returns to the page', $finish['code'] === 302 && $finish['location'] === "$base/?pagename=plain-members");
+check('sign-in without a return page goes to the home page', rtrim($signIn($member, $secret, '')[1]['location'], '/') === $base);
 check('a member sees everything', visible($finish['cookies']) === $all);
 check('a forged sign-in is refused', $signIn($member, 'wrong')[1]['code'] === 400);
 check('a staff account cannot be signed into', $signIn(['id' => 99, 'email' => 'admin@example.test'] + $member, $secret)[1]['code'] === 400);

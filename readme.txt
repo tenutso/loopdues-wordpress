@@ -4,7 +4,7 @@ Tags: membership, members only, association, dues, login
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.4
+Stable tag: 1.2.0
 License: GPLv2 or later
 
 Join form, member login and members-only content for organizations that run their memberships on LoopDues.
@@ -29,12 +29,20 @@ All releases and developer documentation: https://github.com/tenutso/loopdues-wo
 
 == Changelog ==
 
-= 1.0.4 =
+= 1.2.0 =
 * Security: members-only pages built with Elementor or Beaver Builder are now hidden. Update straight away if you have any.
 * If updates from LoopDues stop arriving, members are asked to sign in again a week after their last known paid day.
 * Member login refreshes the record of members whose membership isn't current.
-* Sign-in redirects are never cached.
 * New versions of this plugin appear on the Plugins page, like any other plugin's.
+
+= 1.1.0 =
+* New setting: Role for members (Settings → LoopDues). The default is the plugin's own "Member (LoopDues)" role (loopdues_member). Only roles without staff abilities can be chosen.
+* New loopdues_member_role filter and loopdues_member_role() function.
+* Upgrading: sites whose members already have the old oao_member role keep it; elsewhere the unused oao_member role is removed.
+
+= 1.0.4 =
+* Fix: signing in from a link without redirect_to (such as /?loopdues_login=1) left a blank page; it now goes to the home page.
+* Sign-in pages now tell page caches (Varnish, caching plugins) not to store them, so the sign-in cookies are not stripped.
 
 = 1.0.3 =
 * New loopdues_member_updated action for themes and other plugins: runs at every sign-in and membership update, with the record before and after.
